@@ -1619,11 +1619,14 @@ static __global__ void Zero_LJ_Tile_Rows(const int* need, int* row_cursor,
 
 static __global__ void Count_LJ_Tile_Rows(const int* need, const LJ_TILE* tiles,
                                           const int* tile_count,
-                                          int* row_cursor,
+                                          int tile_capacity, int* row_cursor,
+                                          const int* tile_overflow,
                                           const int* update_error)
 {
-    if (need[0] == 0 || update_error[0] != NEIGHBOR_LIST::UPDATE_OK) return;
-    const int n = tile_count[0];
+    if (need[0] == 0 || update_error[0] != NEIGHBOR_LIST::UPDATE_OK ||
+        tile_overflow[0] != 0)
+        return;
+    const int n = min(tile_count[0], tile_capacity);
     for (int t = blockIdx.x * blockDim.x + threadIdx.x; t < n;
          t += gridDim.x * blockDim.x)
     {
@@ -1673,11 +1676,15 @@ static __global__ void Scan_LJ_Tile_Rows(const int* need,
 static __global__ void Scatter_LJ_Tile_Rows(const int* need,
                                             const LJ_TILE* tiles,
                                             const int* tile_count,
+                                            int tile_capacity,
                                             int* row_cursor, int* tile_sorted,
+                                            const int* tile_overflow,
                                             const int* update_error)
 {
-    if (need[0] == 0 || update_error[0] != NEIGHBOR_LIST::UPDATE_OK) return;
-    const int n = tile_count[0];
+    if (need[0] == 0 || update_error[0] != NEIGHBOR_LIST::UPDATE_OK ||
+        tile_overflow[0] != 0)
+        return;
+    const int n = min(tile_count[0], tile_capacity);
     for (int t = blockIdx.x * blockDim.x + threadIdx.x; t < n;
          t += gridDim.x * blockDim.x)
     {
@@ -2303,15 +2310,18 @@ void NEIGHBOR_LIST::UPDATOR::Update(
             d_update_error);
         Launch_Device_Kernel(Count_LJ_Tile_Rows, 2048, 256, 0, NULL,
                              d_need_update, owner->d_lj_tiles,
-                             owner->d_lj_tile_count, owner->d_lj_tile_row_cursor,
-                             d_update_error);
+                             owner->d_lj_tile_count, owner->lj_tile_capacity,
+                             owner->d_lj_tile_row_cursor,
+                             owner->d_neighbor_tile_overflow, d_update_error);
         Launch_Device_Kernel(Scan_LJ_Tile_Rows, 1, 1024, 0, NULL, d_need_update,
                              owner->d_lj_cluster_numbers,
                              owner->d_lj_tile_row_cursor, d_update_error);
         Launch_Device_Kernel(Scatter_LJ_Tile_Rows, 2048, 256, 0, NULL,
                              d_need_update, owner->d_lj_tiles,
-                             owner->d_lj_tile_count, owner->d_lj_tile_row_cursor,
-                             owner->d_lj_tile_sorted, d_update_error);
+                             owner->d_lj_tile_count, owner->lj_tile_capacity,
+                             owner->d_lj_tile_row_cursor,
+                             owner->d_lj_tile_sorted,
+                             owner->d_neighbor_tile_overflow, d_update_error);
     }
 #else
     Launch_Device_Kernel(

@@ -31,7 +31,8 @@ static __global__ void Lennard_Jones_And_Direct_Coulomb_Device(
     const int solvent_start_residue, const int res_numbers,
     const int* d_res_start, const float4* crd_q, const int2* type_g,
     const LTMatrix3 cell, const LTMatrix3 rcell, const float* LJ_type_A,
-    const float* LJ_type_B, const float cutoff, VECTOR* frc,
+    const float* LJ_type_B, const float cutoff, const LJ_SWITCH_PARAMS lj_sw,
+    VECTOR* frc,
     const float pme_beta, float* atom_energy, LTMatrix3* atom_lj_virial,
     float* atom_direct_cf_energy, float* this_energy,
     int* pair_overlap_error, int* dispatch_error)
@@ -145,7 +146,7 @@ static __global__ void Lennard_Jones_And_Direct_Coulomb_Device(
                         float frc_abs = 0.0f;
                         if (activity.lennard_jones)
                         {
-                            frc_abs = Get_LJ_Force(r1, r2, dr_abs, A, B);
+                            frc_abs = Get_LJ_Force(r1, r2, dr_abs, A, B, lj_sw);
                         }
                         if (activity.coulomb)
                         {
@@ -168,8 +169,9 @@ static __global__ void Lennard_Jones_And_Direct_Coulomb_Device(
                     {
                         if (activity.lennard_jones)
                         {
-                            energy_lj +=
-                                ij_factor * Get_LJ_Energy(r1, r2, dr_abs, A, B);
+                            energy_lj += ij_factor * Get_LJ_Energy(
+                                                         r1, r2, dr_abs, A, B,
+                                                         lj_sw);
                         }
                         if (activity.coulomb)
                         {
@@ -553,7 +555,8 @@ void SOLVENT_LENNARD_JONES::LJ_PME_Direct_Force_With_Atom_Energy_And_Virial(
                     coordinate_numbers, nl, solvent_start_local,
                     residue_numbers, d_res_start,
                     lj_info->d_lj_crd_q, lj_info->d_lj_type_g, cell, rcell,
-                    lj_info->d_LJ_A, lj_info->d_LJ_B, lj_info->cutoff, frc,
+                    lj_info->d_LJ_A, lj_info->d_LJ_B, lj_info->cutoff,
+                    lj_info->lj_sw, frc,
                     pme_beta, atom_energy, atom_lj_virial,
                     atom_direct_pme_energy, lj_info->d_LJ_energy_atom,
                     pair_overlap_error, d_dispatch_error);
@@ -589,7 +592,8 @@ void SOLVENT_LENNARD_JONES::LJ_PME_Direct_Force_With_Atom_Energy_And_Virial(
                     coordinate_numbers, nl, solvent_start_local,
                     residue_numbers, d_res_start,
                     lj_info->d_lj_crd_q, lj_info->d_lj_type_g, cell, rcell,
-                    lj_info->d_LJ_A, lj_info->d_LJ_B, lj_info->cutoff, frc,
+                    lj_info->d_LJ_A, lj_info->d_LJ_B, lj_info->cutoff,
+                    lj_info->lj_sw, frc,
                     pme_beta, atom_energy, atom_lj_virial,
                     atom_direct_pme_energy, lj_info->d_LJ_energy_atom,
                     pair_overlap_error, d_dispatch_error);
